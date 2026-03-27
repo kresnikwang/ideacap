@@ -14,9 +14,12 @@ const RecordMode = {
 }
 
 // ── 质量预设（分辨率 → ffmpeg 参数） ────────────────────────────────────────
+// crf: 数值越低画质越高（0=无损，51=最低），文件也越大
 const QualityPreset = {
+  '360p':  { width: 640,  height: 360,  crf: 30 },
+  '480p':  { width: 854,  height: 480,  crf: 28 },
+  '720p':  { width: 1280, height: 720,  crf: 26 },
   '1080p': { width: 1920, height: 1080, crf: 23 },
-  '2k':    { width: 2560, height: 1440, crf: 20 },
   '4k':    { width: 3840, height: 2160, crf: 18 },
   '5k':    { width: 5120, height: 2880, crf: 16 },
 }
