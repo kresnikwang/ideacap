@@ -1,0 +1,28 @@
+{
+  "name": "ideacap",
+  "version": "0.1.0",
+  "description": "Mac 会议录制、转写、智能纪要一体化工具",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build": "electron-builder"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0"
+  },
+  "build": {
+    "appId": "com.ideacap.app",
+    "productName": "IdeaCap",
+    "mac": {
+      "category": "public.app-category.productivity",
+      "entitlements": "resources/entitlements.mac.plist",
+      "entitlementsInherit": "resources/entitlements.mac.plist"
+    }
+  }
+}

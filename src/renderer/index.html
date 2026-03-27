@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IdeaCap</title>
+  <style>
+    /* ═══════════════════════════════════════════════════════════════════════
+       全局变量 & Reset
+    ═══════════════════════════════════════════════════════════════════════ */
+    :root {
+      --bg:           #1c1c1e;
+      --bg-2:         #2c2c2e;
+      --bg-3:         #3a3a3c;
+      --bg-card:      #252527;
+      --border:       #3d3d3f;
+      --border-light: #48484a;
+
+      --blue:         #0a84ff;
+      --blue-dim:     rgba(10,132,255,0.18);
+      --red:          #ff453a;
+      --red-dim:      rgba(255,69,58,0.18);
+      --green:        #32d74b;
+      --green-dim:    rgba(50,215,75,0.15);
+      --orange:       #ff9f0a;
+      --orange-dim:   rgba(255,159,10,0.18);
+      --purple:       #bf5af2;
+      --purple-dim:   rgba(191,90,242,0.18);
+      --yellow:       #ffd60a;
+
+      --text:         #f2f2f7;
+      --text-2:       #aeaeb2;
+      --text-3:       #636366;
+
+      --radius-sm:    8px;
+      --radius:       12px;
+      --radius-lg:    16px;
+
+      --shadow:       0 4px 24px rgba(0,0,0,0.4);
+      --shadow-sm:    0 2px 8px rgba(0,0,0,0.25);
+
+      font-family: -apple-system, 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', sans-serif;
+      font-size: 14px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+      -webkit-app-region: drag;
+    }
+
+    button {
+      -webkit-app-region: no-drag;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    input, select, textarea {
+      -webkit-app-region: no-drag;
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       应用布局
+    ═══════════════════════════════════════════════════════════════════════ */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       顶部工具栏
+    ═══════════════════════════════════════════════════════════════════════ */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px 10px 76px; /* 76px 留给红绿灯 */
+      background: var(--bg-2);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      -webkit-app-region: drag;
+      min-height: 56px;
+    }
+
+    /* ── 应用图标 + 标题 ── */
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: 8px;
+    }
+    .app-brand .logo { font-size: 20px; }
+    .app-brand .name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      background: linear-gradient(135deg, #0a84ff, #bf5af2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* ── 录制模式选择 ── */
+    .mode-group {
+      display: flex;
+      background: var(--bg-3);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 2px;
+      -webkit-app-region: no-drag;
+    }
+    .mode-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-2);
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .mode-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+    .mode-btn.active { background: var(--bg-card); color: var(--text); box-shadow: var(--shadow-sm); }
+    .mode-btn .icon { font-size: 14px; }
+
+    /* ── 分隔线 ── */
+    .toolbar-sep {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* ── 录制控制 ── */
+    .record-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      -webkit-app-region: no-drag;
+    }
+    .rec-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--red);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      box-shadow: 0 2px 10px rgba(255,69,58,0.4);
+      transition: transform 0.12s, box-shadow 0.12s;
+      flex-shrink: 0;
+    }
+    .rec-btn:hover { transform: scale(1.08); box-shadow: 0 4px 16px rgba(255,69,58,0.5); }
+    .rec-btn:active { transform: scale(0.94); }
+    .rec-btn.recording { animation: rec-pulse 1.5s ease-in-out infinite; }
+    @keyframes rec-pulse {
+      0%, 100% { box-shadow: 0 2px 10px rgba(255,69,58,0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(255,69,58,0); }
+    }
+
+    .rec-timer {
+      font-size: 16px;
+      font-weight: 300;
+      letter-spacing: 1px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      min-width: 70px;
+    }
+    .rec-timer.recording { color: var(--red); }
+
+    /* ── 状态 Pill ── */
+    .status-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+    .status-pill.idle       { background: var(--bg-3); color: var(--text-3); }
+    .status-pill.recording  { background: var(--red-dim); color: var(--red); }
+    .status-pill.processing { background: var(--orange-dim); color: var(--orange); }
+    .status-pill.done       { background: var(--green-dim); color: var(--green); }
+
+    /* ── 音频控制 ── */
+    .audio-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      -webkit-app-region: no-drag;
+    }
+    .audio-toggle {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-2);
+      border: 1px solid var(--border);
+      transition: all 0.15s;
+    }
+    .audio-toggle:hover { border-color: var(--border-light); color: var(--text); }
+    .audio-toggle.active { border-color: var(--blue); color: var(--blue); background: var(--blue-dim); }
+    .audio-toggle .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    /* ── 质量/格式选择 ── */
+    .quality-select, .fps-select, .format-select {
+      background: var(--bg-3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      -webkit-app-region: no-drag;
+      cursor: pointer;
+    }
+    .quality-select:focus, .fps-select:focus, .format-select:focus {
+      outline: none;
+      border-color: var(--blue);
+    }
+
+    /* ── 工具栏右侧按钮 ── */
+    .toolbar-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: var(--text-2);
+      transition: all 0.12s;
+    }
+    .icon-btn:hover { background: var(--bg-3); color: var(--text); }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       标注工具栏（录制中显示）
+    ═══════════════════════════════════════════════════════════════════════ */
+    .annotation-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      background: rgba(0,0,0,0.6);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      -webkit-app-region: no-drag;
+    }
+    .annotation-bar.visible { display: flex; }
+
+    .ann-label { font-size: 11px; color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .ann-tool {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      color: var(--text-2);
+      transition: all 0.12s;
+      position: relative;
+    }
+    .ann-tool:hover { background: var(--bg-3); color: var(--text); }
+    .ann-tool.active { background: var(--blue-dim); color: var(--blue); }
+    .ann-tool[title]:hover::after {
+      content: attr(title);
+      position: absolute;
+      bottom: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-3);
+      color: var(--text);
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .color-picker-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.3);
+      cursor: pointer;
+      background: #ff453a;
+      transition: transform 0.12s;
+    }
+    .color-picker-btn:hover { transform: scale(1.15); }
+
+    .color-input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .ann-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       主内容区
+    ═══════════════════════════════════════════════════════════════════════ */
+    .main-area {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       侧边导航
+    ═══════════════════════════════════════════════════════════════════════ */
+    .sidebar {
+      width: 200px;
+      background: var(--bg-2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      -webkit-app-region: drag;
+    }
+
+    .sidebar-section {
+      padding: 12px 8px 4px;
+    }
+    .sidebar-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 0 8px 8px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-2);
+      width: 100%;
+      text-align: left;
+      transition: all 0.12s;
+      -webkit-app-region: no-drag;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+    .nav-item.active { background: var(--blue-dim); color: var(--blue); }
+    .nav-item .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+    .nav-item .nav-badge {
+      margin-left: auto;
+      background: var(--bg-3);
+      color: var(--text-3);
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .nav-item.active .nav-badge { background: var(--blue-dim); color: var(--blue); }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      padding: 12px 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       内容面板
+    ═══════════════════════════════════════════════════════════════════════ */
+    .content-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-app-region: no-drag;
+    }
+
+    /* Tab 切换 */
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      background: var(--bg-2);
+      border-bottom: 1px solid var(--border);
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .tab-item {
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-3);
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+      -webkit-app-region: no-drag;
+    }
+    .tab-item:hover { color: var(--text-2); }
+    .tab-item.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+    /* Tab 内容 */
+    .tab-content { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+    .tab-content.active { display: flex; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       录制文件列表（Tab 1）
+    ═══════════════════════════════════════════════════════════════════════ */
+    .recordings-panel {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .recordings-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: var(--bg-2);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .recordings-info { font-size: 12px; color: var(--text-3); }
+    .recordings-actions { display: flex; gap: 8px; }
+
+    .rec-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 8px;
+      transition: border-color 0.15s;
+      cursor: pointer;
+    }
+    .rec-item:hover { border-color: var(--border-light); }
+    .rec-item.selected { border-color: var(--blue); background: rgba(10,132,255,0.05); }
+
+    .rec-checkbox {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .rec-checkbox.checked { border-color: var(--blue); background: var(--blue); color: white; font-size: 10px; }
+
+    .rec-icon { font-size: 28px; flex-shrink: 0; }
+    .rec-info { flex: 1; min-width: 0; }
+    .rec-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rec-meta {
+      font-size: 11px;
+      color: var(--text-3);
+      margin-top: 2px;
+      display: flex;
+      gap: 8px;
+    }
+    .rec-duration { color: var(--text-2); }
+
+    .rec-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .rec-action-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--text-2);
+      transition: all 0.12s;
+    }
+    .rec-action-btn:hover { background: var(--bg-3); color: var(--text); }
+    .rec-action-btn.danger:hover { background: var(--red-dim); color: var(--red); }
+
+    /* ── 批量操作栏 ── */
+    .batch-bar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--blue-dim);
+      border-top: 1px solid var(--blue);
+      flex-shrink: 0;
+    }
+    .batch-bar.visible { display: flex; }
+    .batch-count { font-size: 13px; color: var(--blue); font-weight: 600; flex: 1; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       转写结果（Tab 2）
+    ═══════════════════════════════════════════════════════════════════════ */
+    .transcript-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .transcript-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .transcript-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+    }
+
+    .segment {
+      display: flex;
+      gap: 14px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .segment:last-child { border-bottom: none; }
+    .seg-time {
+      font-size: 11px;
+      color: var(--blue);
+      font-variant-numeric: tabular-nums;
+      min-width: 48px;
+      padding-top: 2px;
+      flex-shrink: 0;
+    }
+    .seg-text { font-size: 14px; line-height: 1.7; color: var(--text); }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       会议纪要（Tab 3）
+    ═══════════════════════════════════════════════════════════════════════ */
+    .summary-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .summary-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .summary-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+    }
+    .summary-content {
+      font-size: 14px;
+      line-height: 1.75;
+      color: var(--text);
+    }
+    .summary-content h2 { font-size: 15px; font-weight: 700; margin: 20px 0 8px; color: var(--text); }
+    .summary-content h2:first-child { margin-top: 0; }
+    .summary-content h3 { font-size: 13px; font-weight: 600; margin: 14px 0 6px; color: var(--text-2); }
+    .summary-content ul, .summary-content ol { padding-left: 20px; margin: 6px 0; }
+    .summary-content li { margin: 4px 0; }
+    .summary-content strong { color: var(--text); }
+    .summary-content table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin: 10px 0;
+    }
+    .summary-content th, .summary-content td {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+    .summary-content th { background: var(--bg-3); font-weight: 600; }
+    .summary-content td { background: var(--bg-card); }
+    .summary-content blockquote {
+      border-left: 3px solid var(--blue);
+      padding-left: 12px;
+      margin: 8px 0;
+      color: var(--text-2);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       通用 UI 组件
+    ═══════════════════════════════════════════════════════════════════════ */
+
+    /* 按钮 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.12s;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #2b96ff; }
+    .btn-secondary { background: var(--bg-3); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--border-light); }
+    .btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,69,58,0.3); }
+    .btn-danger:hover:not(:disabled) { background: rgba(255,69,58,0.25); }
+    .btn-ghost { color: var(--text-2); }
+    .btn-ghost:hover:not(:disabled) { color: var(--text); background: var(--bg-3); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+    /* 空状态 */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 10px;
+      color: var(--text-3);
+    }
+    .empty-state .empty-icon { font-size: 48px; opacity: 0.5; }
+    .empty-state .empty-title { font-size: 15px; font-weight: 600; color: var(--text-2); }
+    .empty-state .empty-desc { font-size: 13px; }
+
+    /* 加载动画 */
+    .loading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 20px 0;
+      color: var(--text-2);
+      font-size: 13px;
+    }
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--bg-3);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 进度条 */
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: var(--bg-3);
+      border-radius: 2px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       Modal 覆盖层
+    ═══════════════════════════════════════════════════════════════════════ */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      display: none;
+    }
+    .modal-overlay.visible { display: flex; }
+
+    .modal {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      width: 420px;
+      max-width: 90vw;
+      box-shadow: var(--shadow);
+      -webkit-app-region: no-drag;
+    }
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    /* 表单项 */
+    .form-group { margin-bottom: 16px; }
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .form-select, .form-input {
+      width: 100%;
+      background: var(--bg-3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    .form-select:focus, .form-input:focus {
+      outline: none;
+      border-color: var(--blue);
+    }
+
+    /* 滑块 */
+    .form-range {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    /* 位置选择（4角） */
+    .position-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .pos-btn {
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      text-align: center;
+      transition: all 0.12s;
+    }
+    .pos-btn:hover { border-color: var(--border-light); }
+    .pos-btn.active { border-color: var(--blue); background: var(--blue-dim); color: var(--blue); }
+
+    /* 开关 */
+    .toggle-group {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .toggle-label { font-size: 13px; color: var(--text); }
+    .toggle-switch {
+      width: 36px;
+      height: 20px;
+      background: var(--bg-3);
+      border-radius: 10px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.15s;
+      border: 1px solid var(--border);
+    }
+    .toggle-switch.on { background: var(--blue); border-color: var(--blue); }
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      width: 14px;
+      height: 14px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.15s;
+    }
+    .toggle-switch.on::after { transform: translateX(16px); }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       区域录制选择器（全屏透明蒙层）
+    ═══════════════════════════════════════════════════════════════════════ */
+    #area-selector {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      cursor: crosshair;
+    }
+    #area-selector.visible { display: block; }
+
+    .area-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+    }
+
+    .area-selection {
+      position: absolute;
+      border: 2px solid var(--blue);
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.4);
+      display: none;
+    }
+    .area-selection.visible { display: block; }
+
+    .area-handles {
+      position: absolute;
+      inset: -5px;
+      pointer-events: none;
+    }
+    .area-handle {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: white;
+      border: 1.5px solid var(--blue);
+      border-radius: 2px;
+    }
+    .area-handle.tl { top: 0; left: 0; }
+    .area-handle.tr { top: 0; right: 0; }
+    .area-handle.bl { bottom: 0; left: 0; }
+    .area-handle.br { bottom: 0; right: 0; }
+
+    .area-dims {
+      position: absolute;
+      bottom: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.75);
+      color: white;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .area-magnifier {
+      position: absolute;
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 2px solid var(--blue);
+      overflow: hidden;
+      pointer-events: none;
+      background: #222;
+      box-shadow: var(--shadow);
+      display: none;
+    }
+    .area-magnifier canvas { width: 100%; height: 100%; }
+
+    .area-controls {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 10000;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       视频预览与剪辑
+    ═══════════════════════════════════════════════════════════════════════ */
+    #trimmer-modal .modal { width: 700px; max-width: 95vw; }
+
+    .video-preview {
+      width: 100%;
+      border-radius: var(--radius);
+      background: #000;
+      max-height: 300px;
+    }
+
+    .timeline {
+      position: relative;
+      width: 100%;
+      height: 48px;
+      background: var(--bg-3);
+      border-radius: var(--radius-sm);
+      margin-top: 12px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .timeline-track {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--border-light);
+      transform: translateY(-50%);
+    }
+    .timeline-range {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: var(--blue-dim);
+      border-left: 2px solid var(--blue);
+      border-right: 2px solid var(--blue);
+    }
+    .timeline-handle {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 16px;
+      height: 28px;
+      background: var(--blue);
+      border-radius: 3px;
+      cursor: ew-resize;
+    }
+    .timeline-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-3);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       分享弹窗
+    ═══════════════════════════════════════════════════════════════════════ */
+    .share-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .share-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-2);
+      transition: all 0.12s;
+    }
+    .share-btn:hover { border-color: var(--border-light); color: var(--text); background: var(--bg-3); }
+    .share-btn .share-icon { font-size: 28px; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       窗口选择器
+    ═══════════════════════════════════════════════════════════════════════ */
+    .window-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      max-height: 400px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .window-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .window-item:hover { border-color: var(--border-light); }
+    .window-item.selected { border-color: var(--blue); }
+    .window-thumb {
+      width: 100%;
+      height: 90px;
+      object-fit: cover;
+      background: var(--bg-3);
+      display: block;
+    }
+    .window-name {
+      padding: 6px 8px;
+      font-size: 11px;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       Tooltip
+    ═══════════════════════════════════════════════════════════════════════ */
+    .tooltip {
+      position: fixed;
+      background: var(--bg-3);
+      color: var(--text);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 9999;
+      box-shadow: var(--shadow-sm);
+      display: none;
+    }
+    .tooltip.visible { display: block; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       底部状态栏
+    ═══════════════════════════════════════════════════════════════════════ */
+    .status-bar {
+      height: 24px;
+      background: var(--bg-2);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+    .status-msg {
+      font-size: 11px;
+      color: var(--text-3);
+      flex: 1;
+    }
+    .status-msg.error { color: var(--red); }
+    .status-msg.success { color: var(--green); }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       摄像头预览小窗
+    ═══════════════════════════════════════════════════════════════════════ */
+    #camera-preview-container {
+      position: fixed;
+      right: 20px;
+      bottom: 40px;
+      z-index: 500;
+      display: none;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 3px solid white;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      width: 120px;
+      height: 120px;
+      cursor: move;
+    }
+    #camera-preview-container.visible { display: block; }
+    #camera-preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- ─── 顶部工具栏 ─────────────────────────────────────────────────────── -->
+  <div class="toolbar">
+    <!-- 品牌 -->
+    <div class="app-brand">
+      <span class="logo">🎬</span>
+      <span class="name">IdeaCap</span>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- 录制模式 -->
+    <div class="mode-group" id="modeGroup">
+      <button class="mode-btn active" data-mode="fullscreen">
+        <span class="icon">🖥</span> 全屏
+      </button>
+      <button class="mode-btn" data-mode="area">
+        <span class="icon">⬚</span> 区域
+      </button>
+      <button class="mode-btn" data-mode="window">
+        <span class="icon">🪟</span> 窗口
+      </button>
+      <button class="mode-btn" data-mode="pip">
+        <span class="icon">📷</span> PIP
+      </button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- 录制控制 -->
+    <div class="record-controls">
+      <button class="rec-btn" id="recBtn" title="开始/停止录制">⏺</button>
+      <span class="rec-timer" id="recTimer">00:00</span>
+      <span class="status-pill idle" id="statusPill">就绪</span>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- 音频控制 -->
+    <div class="audio-controls">
+      <button class="audio-toggle" id="micToggle" title="麦克风">
+        <span class="dot"></span>🎤 麦克风
+      </button>
+      <button class="audio-toggle" id="sysToggle" title="系统声音">
+        <span class="dot"></span>🔊 系统音
+      </button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- 格式/质量选择 -->
+    <select class="quality-select" id="qualitySelect" title="分辨率">
+      <option value="1080p">1080p</option>
+      <option value="2k">2K</option>
+      <option value="4k">4K</option>
+      <option value="5k">5K</option>
+    </select>
+    <select class="fps-select" id="fpsSelect" title="帧率">
+      <option value="30">30fps</option>
+      <option value="60">60fps</option>
+    </select>
+    <select class="format-select" id="formatSelect" title="格式">
+      <option value="mp4">MP4</option>
+      <option value="mov">MOV</option>
+    </select>
+
+    <!-- 右侧操作 -->
+    <div class="toolbar-actions">
+      <button class="icon-btn" id="settingsBtn" title="摄像头叠加设置">⚙️</button>
+      <button class="icon-btn" id="importBtn" title="导入文件">📂</button>
+      <button class="icon-btn" id="refreshBtn" title="刷新列表">🔄</button>
+    </div>
+  </div>
+
+  <!-- ─── 标注工具栏（录制中显示） ─────────────────────────────────────── -->
+  <div class="annotation-bar" id="annotationBar">
+    <span class="ann-label">标注</span>
+    <button class="ann-tool active" id="toolPen" data-tool="pen" title="画笔">✏️</button>
+    <button class="ann-tool" id="toolArrow" data-tool="arrow" title="箭头">↗</button>
+    <button class="ann-tool" id="toolRect" data-tool="rect" title="矩形">⬜</button>
+    <button class="ann-tool" id="toolText" data-tool="text" title="文字">T</button>
+    <div class="ann-sep"></div>
+    <!-- 颜色选择 -->
+    <div style="position:relative">
+      <div class="color-picker-btn" id="colorPickerBtn"></div>
+      <input type="color" class="color-input" id="colorInput" value="#ff453a">
+    </div>
+    <div class="ann-sep"></div>
+    <button class="ann-tool" id="undoBtn" title="撤销">↩</button>
+    <button class="ann-tool" id="clearAnnotBtn" title="清除所有标注">🗑</button>
+    <div class="ann-sep"></div>
+    <span style="font-size:11px;color:var(--text-3)">标注将烧录进视频</span>
+  </div>
+
+  <!-- ─── 主内容区 ───────────────────────────────────────────────────────── -->
+  <div class="main-area">
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-label">内容</div>
+        <button class="nav-item active" data-tab="recordings">
+          <span class="nav-icon">🎬</span>
+          <span>录制文件</span>
+          <span class="nav-badge" id="recordingCountBadge">0</span>
+        </button>
+        <button class="nav-item" data-tab="transcript">
+          <span class="nav-icon">📝</span>
+          <span>转写文字</span>
+        </button>
+        <button class="nav-item" data-tab="summary">
+          <span class="nav-icon">🧠</span>
+          <span>会议纪要</span>
+        </button>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button class="nav-item" id="sidebarTranscribeBtn">
+          <span class="nav-icon">🔤</span>
+          <span>转写选中文件</span>
+        </button>
+        <button class="nav-item" id="sidebarSummaryBtn">
+          <span class="nav-icon">✨</span>
+          <span>生成纪要</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 内容面板 -->
+    <div class="content-panel">
+      <!-- Tab 切换 -->
+      <div class="tab-bar" id="tabBar">
+        <button class="tab-item active" data-tab="recordings">🎬 录制文件</button>
+        <button class="tab-item" data-tab="transcript">📝 转写文字</button>
+        <button class="tab-item" data-tab="summary">🧠 会议纪要</button>
+      </div>
+
+      <!-- Tab 1：录制文件 -->
+      <div class="tab-content active" id="tab-recordings">
+        <div class="recordings-toolbar">
+          <span class="recordings-info" id="recordingsInfo">加载中...</span>
+          <div class="recordings-actions">
+            <button class="btn btn-sm btn-secondary" id="selectAllBtn">全选</button>
+            <button class="btn btn-sm btn-primary" id="transcribeSelectedBtn" disabled>🔤 转写</button>
+          </div>
+        </div>
+        <div class="recordings-panel" id="recordingsPanel">
+          <div class="empty-state">
+            <div class="empty-icon">🎬</div>
+            <div class="empty-title">暂无录制文件</div>
+            <div class="empty-desc">点击红点按钮开始录制</div>
+          </div>
+        </div>
+        <!-- 批量操作栏 -->
+        <div class="batch-bar" id="batchBar">
+          <span class="batch-count" id="batchCount">已选 0 个文件</span>
+          <button class="btn btn-sm btn-secondary" id="batchExportBtn">📤 批量导出音频</button>
+          <button class="btn btn-sm btn-danger" id="batchDeleteBtn">🗑 批量删除</button>
+        </div>
+      </div>
+
+      <!-- Tab 2：转写结果 -->
+      <div class="tab-content" id="tab-transcript">
+        <div class="transcript-panel">
+          <div class="transcript-toolbar">
+            <span style="font-size:12px;color:var(--text-3)" id="transcriptSegCount">0 段</span>
+            <div style="margin-left:auto;display:flex;gap:8px">
+              <button class="btn btn-sm btn-secondary" id="exportSrtBtn" disabled>📄 导出 SRT</button>
+              <button class="btn btn-sm btn-primary" id="exportSubtitleBtn" disabled>🎬 烧录字幕</button>
+            </div>
+          </div>
+          <div class="transcript-body" id="transcriptBody">
+            <div class="empty-state">
+              <div class="empty-icon">🎤</div>
+              <div class="empty-title">还没有转写内容</div>
+              <div class="empty-desc">选择录制文件后点击「转写」</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3：会议纪要 -->
+      <div class="tab-content" id="tab-summary">
+        <div class="summary-panel">
+          <div class="summary-toolbar">
+            <span style="font-size:12px;color:var(--text-3)">AI 会议纪要</span>
+            <div style="margin-left:auto;display:flex;gap:8px">
+              <button class="btn btn-sm btn-secondary" id="copySummaryBtn" disabled>📋 复制</button>
+              <button class="btn btn-sm btn-primary" id="genSummaryBtn" disabled>✨ 生成纪要</button>
+            </div>
+          </div>
+          <div class="summary-body" id="summaryBody">
+            <div class="empty-state">
+              <div class="empty-icon">📋</div>
+              <div class="empty-title">还没有会议纪要</div>
+              <div class="empty-desc">完成转写后点击「生成纪要」</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 底部状态栏 ───────────────────────────────────────────────────── -->
+  <div class="status-bar">
+    <span class="status-msg" id="statusMsg">就绪</span>
+    <span style="font-size:11px;color:var(--text-3)" id="saveDirLabel"></span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     Modal: 摄像头叠加设置
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="pipModal">
+  <div class="modal">
+    <div class="modal-title">📷 摄像头叠加（PIP）设置</div>
+
+    <div class="form-group">
+      <label class="form-label">摄像头</label>
+      <select class="form-select" id="pipCameraSelect">
+        <option value="">加载中...</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">显示位置</label>
+      <div class="position-grid">
+        <button class="pos-btn" data-pos="tl">↖ 左上角</button>
+        <button class="pos-btn" data-pos="tr">↗ 右上角</button>
+        <button class="pos-btn active" data-pos="bl">↙ 左下角</button>
+        <button class="pos-btn" data-pos="br">↘ 右下角</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">大小 <span id="pipSizeLabel">160px</span></label>
+      <input type="range" class="form-range" id="pipSizeRange" min="80" max="400" value="160" step="20">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">边框粗细 <span id="pipBorderLabel">3px</span></label>
+      <input type="range" class="form-range" id="pipBorderRange" min="0" max="10" value="3">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">边框颜色</label>
+      <input type="color" class="form-input" id="pipBorderColor" value="#ffffff" style="height:36px;padding:4px">
+    </div>
+
+    <div class="form-group">
+      <div class="toggle-group">
+        <span class="toggle-label">阴影效果</span>
+        <div class="toggle-switch on" id="pipShadowToggle"></div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="pipCancelBtn">取消</button>
+      <button class="btn btn-primary" id="pipConfirmBtn">确认并预览</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     Modal: 窗口选择
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="windowModal">
+  <div class="modal" style="width:560px">
+    <div class="modal-title">🪟 选择要录制的窗口</div>
+    <div class="window-grid" id="windowGrid">
+      <div class="loading"><div class="spinner"></div>加载窗口列表...</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="windowCancelBtn">取消</button>
+      <button class="btn btn-primary" id="windowConfirmBtn">开始录制此窗口</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     Modal: 视频剪辑
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="trimmerModal">
+  <div class="modal" id="trimmer-modal" style="width:700px">
+    <div class="modal-title">✂️ 视频剪辑</div>
+    <video class="video-preview" id="trimmerVideo" controls></video>
+    <div class="timeline" id="timeline">
+      <div class="timeline-track"></div>
+      <div class="timeline-range" id="timelineRange"></div>
+      <div class="timeline-handle" id="handleStart" style="left:0%"></div>
+      <div class="timeline-handle" id="handleEnd" style="left:100%"></div>
+    </div>
+    <div class="timeline-info">
+      <span id="trimStartLabel">0:00</span>
+      <span id="trimDurationLabel">总时长 0:00</span>
+      <span id="trimEndLabel">0:00</span>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:12px;align-items:center">
+      <label class="form-label" style="margin:0">起始</label>
+      <input type="number" class="form-input" id="trimStartInput" style="width:80px" min="0" step="0.1" value="0">
+      <label class="form-label" style="margin:0">结束</label>
+      <input type="number" class="form-input" id="trimEndInput" style="width:80px" min="0" step="0.1" value="0">
+      <label class="form-label" style="margin:0;margin-left:auto">
+        <input type="checkbox" id="reEncodeCheck"> 帧精确（慢）
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="trimCancelBtn">取消</button>
+      <button class="btn btn-primary" id="trimConfirmBtn">✂️ 导出剪辑</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     Modal: 分享
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="shareModal">
+  <div class="modal">
+    <div class="modal-title">📤 分享文件</div>
+    <div class="share-options">
+      <button class="share-btn" id="shareAirDrop">
+        <span class="share-icon">📡</span>
+        AirDrop
+      </button>
+      <button class="share-btn" id="shareGDrive">
+        <span class="share-icon">🔵</span>
+        Google Drive
+      </button>
+      <button class="share-btn" id="shareDropbox">
+        <span class="share-icon">📦</span>
+        Dropbox
+      </button>
+      <button class="share-btn" id="shareOneDrive">
+        <span class="share-icon">☁️</span>
+        OneDrive
+      </button>
+    </div>
+    <div style="margin-top:16px" id="shareTokenArea" style="display:none">
+      <label class="form-label">Access Token（Google Drive / Dropbox / OneDrive）</label>
+      <input type="text" class="form-input" id="shareTokenInput" placeholder="粘贴 OAuth Access Token...">
+      <div style="margin-top:8px">
+        <label class="form-label">云端路径（可选）</label>
+        <input type="text" class="form-input" id="sharePathInput" placeholder="/Videos/recording.mp4">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="shareCancelBtn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     区域录制选择器
+═══════════════════════════════════════════════════════════════════════ -->
+<div id="area-selector">
+  <div class="area-overlay"></div>
+  <div class="area-selection" id="areaSelection">
+    <div class="area-handles">
+      <div class="area-handle tl"></div>
+      <div class="area-handle tr"></div>
+      <div class="area-handle bl"></div>
+      <div class="area-handle br"></div>
+    </div>
+    <div class="area-dims" id="areaDims">0 × 0</div>
+  </div>
+  <div class="area-magnifier" id="magnifier">
+    <canvas id="magnifierCanvas" width="80" height="80"></canvas>
+  </div>
+  <div class="area-controls">
+    <button class="btn btn-secondary" id="areaCancelBtn">取消</button>
+    <button class="btn btn-primary" id="areaConfirmBtn" disabled>✓ 录制此区域</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     摄像头预览小窗
+═══════════════════════════════════════════════════════════════════════ -->
+<div id="camera-preview-container">
+  <video id="camera-preview" autoplay muted playsinline></video>
+</div>
+
+<!-- Tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<script src="renderer.js"></script>
+</body>
+</html>
