@@ -1,63 +1,42 @@
-// src/main/transcriber.js - 调用本地 Whisper 进行语音转写
-const { spawn } = require('child_process')
+// src/main/transcriber.js - Whisper 语音转写
+'use strict'
+
+const { execFile } = require('child_process')
 const path = require('path')
+const fs   = require('fs')
+const os   = require('os')
+
+const PYTHON_SCRIPT = path.join(__dirname, '../../scripts/transcribe.py')
 
 /**
- * 调用 Python Whisper 脚本转写音频/视频文件
- * @param {string} filePath - 音频或视频文件路径
- * @returns {Promise<{text: string, segments: Array}>}
+ * 调用 Python Whisper 脚本转写音视频文件
+ * 返回 { text, segments: [{ start, end, text }] }
  */
-async function transcribeAudio(filePath) {
-  const scriptPath = path.join(__dirname, '../../scripts/transcribe.py')
-
+function transcribe(filePath) {
   return new Promise((resolve, reject) => {
-    console.log('开始转写:', filePath)
+    const args = [PYTHON_SCRIPT, filePath, '--format', 'json']
 
-    const proc = spawn('python3', [scriptPath, filePath], {
-      stdio: ['ignore', 'pipe', 'pipe']
-    })
-
-    let stdout = ''
-    let stderr = ''
-
-    proc.stdout.on('data', (data) => {
-      stdout += data.toString()
-    })
-
-    proc.stderr.on('data', (data) => {
-      // Whisper 会把进度信息输出到 stderr，这里记录日志
-      const msg = data.toString()
-      stderr += msg
-      console.log('[Whisper]', msg.trim())
-    })
-
-    proc.on('close', (code) => {
-      if (code !== 0) {
-        // 常见错误提示
-        let errMsg = `Whisper 转写失败 (退出码 ${code})`
-        if (stderr.includes('No module named')) {
-          errMsg = '未找到 whisper 模块，请运行: pip3 install openai-whisper'
-        } else if (stderr.includes('No such file')) {
-          errMsg = `找不到文件: ${filePath}`
-        }
-        return reject(new Error(errMsg))
+    execFile('python3', args, { maxBuffer: 50 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) {
+        reject(new Error(`转写失败: ${stderr || err.message}`))
+        return
       }
-
       try {
-        const result = JSON.parse(stdout.trim())
+        const result = JSON.parse(stdout)
         resolve({
-          text: result.text,
-          segments: result.segments || [],
+          text:     result.text || '',
+          segments: (result.segments || []).map(s => ({
+            start: s.start,
+            end:   s.end,
+            text:  s.text,
+          })),
         })
       } catch (e) {
-        reject(new Error('Whisper 输出解析失败: ' + e.message))
+        // 如果 JSON 解析失败，返回纯文本
+        resolve({ text: stdout.trim(), segments: [] })
       }
-    })
-
-    proc.on('error', (err) => {
-      reject(new Error(`无法启动 python3: ${err.message}。请确认已安装 Python3。`))
     })
   })
 }
 
-module.exports = { transcribeAudio }
+module.exports = { transcribe }

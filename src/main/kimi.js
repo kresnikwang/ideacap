@@ -1,106 +1,62 @@
-// src/main/kimi.js - 调用 Kimi API 生成智能会议纪要
+// src/main/kimi.js - Kimi AI 会议纪要
+'use strict'
+
 const https = require('https')
 
+const KIMI_API_KEY = process.env.KIMI_API_KEY || ''
 const KIMI_API_URL = 'https://api.moonshot.cn/v1/chat/completions'
-const KIMI_MODEL = 'moonshot-v1-8k'
 
-/**
- * 调用 Kimi API 生成结构化会议纪要
- * @param {string} transcript - 会议转写文字
- * @returns {Promise<string>} - Markdown 格式的会议纪要
- */
-async function generateSummary(transcript) {
-  const apiKey = process.env.KIMI_API_KEY
-  if (!apiKey) {
-    throw new Error('未配置 KIMI_API_KEY，请在 .env 文件中设置')
+const SYSTEM_PROMPT = `你是一位专业的会议助手。用户会给你提供会议录音的转写文本，请你：
+1. 用中文生成结构清晰的会议纪要
+2. 包含：会议概要、主要议题、重要决定、行动项（负责人+截止日期）
+3. 使用 Markdown 格式，层次分明
+4. 语言简洁，不要复述所有内容，只提炼关键信息`
+
+function summarize(transcript) {
+  if (!KIMI_API_KEY) {
+    return Promise.reject(new Error('未配置 KIMI_API_KEY，请在 .env 文件中添加'))
   }
 
-  const systemPrompt = `你是一个专业的会议助手，擅长从会议录音转写中提取关键信息并生成结构化会议纪要。
-请用简洁、专业的中文输出，格式为 Markdown。`
-
-  const userPrompt = `请根据以下会议转写内容，生成一份结构化的会议纪要：
-
----
-${transcript}
----
-
-请按以下格式输出：
-
-## 📋 会议主题
-（根据内容推断）
-
-## 👥 参与方
-（根据内容推断，如无法判断请写"未知"）
-
-## 🗣️ 关键讨论点
-- 讨论点1
-- 讨论点2
-...
-
-## ✅ 决议事项
-- 决议1
-- 决议2
-...
-
-## 📌 待办事项
-| 事项 | 负责人 | 时间节点 |
-|------|--------|----------|
-| ... | ... | ... |
-
-## 💡 其他备注
-（重要信息、需要跟进的问题等）`
-
-  const requestBody = JSON.stringify({
-    model: KIMI_MODEL,
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    temperature: 0.3, // 低温度保证输出稳定、专业
-    max_tokens: 2000,
-  })
-
   return new Promise((resolve, reject) => {
-    const url = new URL(KIMI_API_URL)
+    const body = JSON.stringify({
+      model: 'moonshot-v1-8k',
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user',   content: `请根据以下转写文本生成会议纪要：\n\n${transcript}` },
+      ],
+      temperature: 0.3,
+      max_tokens:  2000,
+    })
 
     const options = {
-      hostname: url.hostname,
-      path: url.pathname,
-      method: 'POST',
+      method:   'POST',
+      hostname: 'api.moonshot.cn',
+      path:     '/v1/chat/completions',
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Length': Buffer.byteLength(requestBody),
+        'Content-Type':  'application/json',
+        'Authorization': `Bearer ${KIMI_API_KEY}`,
+        'Content-Length': Buffer.byteLength(body),
       },
     }
 
-    const req = https.request(options, (res) => {
+    const req = https.request(options, res => {
       let data = ''
-      res.on('data', (chunk) => (data += chunk))
+      res.on('data', chunk => { data += chunk })
       res.on('end', () => {
         try {
           const json = JSON.parse(data)
-          if (json.error) {
-            return reject(new Error(`Kimi API 错误: ${json.error.message}`))
-          }
-          const content = json.choices?.[0]?.message?.content
-          if (!content) {
-            return reject(new Error('Kimi API 返回内容为空'))
-          }
-          resolve(content)
+          if (json.error) { reject(new Error(json.error.message)); return }
+          resolve(json.choices[0].message.content)
         } catch (e) {
-          reject(new Error('Kimi API 响应解析失败: ' + e.message))
+          reject(new Error(`解析响应失败: ${e.message}`))
         }
       })
     })
 
-    req.on('error', (err) => {
-      reject(new Error(`网络请求失败: ${err.message}。请检查网络连接。`))
-    })
-
-    req.write(requestBody)
+    req.on('error', reject)
+    req.write(body)
     req.end()
   })
 }
 
-module.exports = { generateSummary }
+module.exports = { summarize }
